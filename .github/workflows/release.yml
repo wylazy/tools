@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, for example v1.0.0"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      # 构建与测试无第三方依赖，直接用 runner 自带的 node
+      - name: Resolve and validate release tag
+        id: version
+        shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-$GITHUB_REF_NAME}"
+
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag '$tag'. Use a version such as v1.0.0 or v1.0.0-beta.1."
+            exit 1
+          fi
+
+          # A manual run must not publish a package built from one commit
+          # under a tag that already points at another commit.
+          remote_tag_sha="$(git ls-remote origin "refs/tags/$tag^{}" | awk '{print $1}')"
+          if [[ -z "$remote_tag_sha" ]]; then
+            remote_tag_sha="$(git ls-remote origin "refs/tags/$tag" | awk '{print $1}')"
+          fi
+          if [[ -n "$remote_tag_sha" && "$remote_tag_sha" != "$GITHUB_SHA" ]]; then
+            echo "::error::Tag '$tag' already points to $remote_tag_sha, not $GITHUB_SHA. Run the workflow from that tag or choose a new version."
+            exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [[ "$tag" == *-* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Test
+        run: node test.mjs
+
+      - name: Build and package
+        shell: bash
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          node build.mjs
+
+          mkdir -p dist/package
+          cp dist/tools.html README.md dist/package/
+          (
+            cd dist/package
+            zip -r "../tools-$TAG.zip" tools.html README.md
+            tar -czf "../tools-$TAG.tar.gz" tools.html README.md
+          )
+          (
+            cd dist
+            sha256sum "tools-$TAG.zip" "tools-$TAG.tar.gz" > SHA256SUMS.txt
+            sha256sum --check SHA256SUMS.txt
+          )
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PRERELEASE: ${{ steps.version.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+
+          assets=(
+            "dist/tools-$TAG.zip"
+            "dist/tools-$TAG.tar.gz"
+            dist/SHA256SUMS.txt
+          )
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${assets[@]}" --clobber
+          else
+            args=(
+              "$TAG"
+              "${assets[@]}"
+              --target "$GITHUB_SHA"
+              --title "$TAG"
+              --generate-notes
+            )
+            if [[ "$PRERELEASE" == "true" ]]; then
+              args+=(--prerelease)
+            fi
+            gh release create "${args[@]}"
+          fi
