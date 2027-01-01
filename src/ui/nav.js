@@ -1,7 +1,6 @@
 /* 导航、首页卡片、搜索过滤、主题 */
 const TOOLS=[
   ["home","首页","全部工具入口","home 首页"],
-  ["latex","LaTeX 公式编辑器","模板、补全、渲染、导出 SVG/PNG","latex 公式"],
   ["password","密码生成","安全随机，可排除易混淆字符","password 密码"],
   ["ssl","SSL 自签名证书","生成命令、本地/远程指纹命令","ssl https 证书 openssl 指纹"],
   ["json","JSON 验证 / 格式化","验证、格式化、压缩、排序","json 格式化"],
@@ -11,7 +10,8 @@ const TOOLS=[
   ["base58","Base58 编解码","Bitcoin 字母表，文本 / HEX","base58 b58"],
   ["timestamp","时间戳转换","秒/毫秒与日期互转","timestamp 时间戳 unix"],
   ["url","URL 编解码","encodeURIComponent / encodeURI、参数解析","url encode decode"],
-  ["ua","UserAgent 生成器","按平台/浏览器生成，解析当前 UA","ua useragent user-agent 浏览器标识"]
+  ["ua","UserAgent 生成器","按平台/浏览器生成，解析当前 UA","ua useragent user-agent 浏览器标识"],
+  ["latex","LaTeX 公式编辑器","模板、补全、渲染、导出 SVG/PNG","latex 公式"]
 ];
 /* 导航 + 首页卡片 */
 const nav=$("nav"), cards=$("cards");
