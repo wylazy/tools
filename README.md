@@ -8,8 +8,9 @@
 
 ## 工具
 
-- **LaTeX 公式编辑器**：点击直接跳转同目录的 `latex.html`，
-  本体是独立单文件，不重复打包进本页
+- **LaTeX 公式编辑器**：点击直接跳转，本体是独立单文件，不重复打包进本页。
+  以 `tools.html` 打开时跳同目录的 `latex.html`；以目录打开
+  （GitHub Pages 的 `/tools/`）时跳同级的 `../latex/`，两种部署都兼容
 - **密码生成**：Web Crypto 安全随机，每种已选类型至少 1 次，可排除易混淆字符，
   可批量生成 10 个
 - **SSL 自签名证书**：按域名/IP、有效天数、密钥类型（RSA 2048/4096、EC P-256）
@@ -55,7 +56,8 @@ node build.mjs   # 生成 dist/tools.html（单文件成品）
 ## 部署
 
 把构建出的 `dist/tools.html` 和 LaTeX 编辑器的 `latex.html` 放在同一目录，
-LaTeX 入口的相对链接即可用。密码/UUID 需要安全上下文：
+LaTeX 入口的相对链接即可用；GitHub Pages 部署则与 latex 仓库同级
+（`/tools/` 与 `/latex/`），入口自动跳 `../latex/`。密码/UUID 需要安全上下文：
 用 https、localhost 或本地文件打开，不要用 http 明文地址
 （页面会明确报错，不会悄悄降级为不安全随机数）。
 
@@ -70,3 +72,10 @@ GitHub Actions 自动打包发布（`.github/workflows/release.yml`）：
 - 发布流程：`node test.mjs` → `node build.mjs` → 打包 → 创建或更新 Release
 - 压缩包 `tools-<tag>.zip` 与 `tools-<tag>.tar.gz` 内含构建出的
   `tools.html` 和 `README.md`，另有 `SHA256SUMS.txt` 校验和文件
+
+## GitHub Pages（gh 分支）
+
+`.github/workflows/publish-gh.yml`：每次推送 `main`（或手动运行），
+Actions 跑测试、构建单文件，并以孤儿提交强制推送到 `gh` 分支，
+分支里只有一个 `index.html`。在仓库 Settings → Pages 选 `gh` 分支
+根目录发布即可。

@@ -176,9 +176,11 @@ for (const m of html.matchAll(/data-copy="([^"]+)"/g))
   assert.ok(ids.includes(m[1]), "data-copy 指向不存在的 id: " + m[1]);
 const panels = [...html.matchAll(/data-panel="([^"]+)"/g)].map(m => m[1]);
 const tools = [...scripts[1].matchAll(/\n\s+\["(\w+)","[^"]+","[^"]+","/g)].map(m => m[1]);
-// LaTeX 无面板：点击直接跳转同目录 latex.html
+// LaTeX 无面板：点击直接跳转；.html 打开跳同目录 latex.html，
+// 目录打开（GitHub Pages /tools/）跳同级 ../latex/
 assert.deepEqual([...panels].sort(), tools.filter(t => t !== "latex").sort(), "面板与导航不一致");
-assert.ok(html.includes('location.href="latex.html"'), "LaTeX 应直接跳转本地 latex.html");
+assert.ok(html.includes('"../latex/"') && html.includes('"latex.html"'),
+  "LaTeX 跳转应兼容同目录与 GitHub Pages 同级部署");
 assert.ok(!html.includes("generate-password"), "密码生成不应再提与另一个项目一致");
 // 无外部资源（离线可用）
 assert.ok(!/<script[^>]+src=|<link[^>]+rel="stylesheet"/.test(html), "不应有外部脚本/样式");

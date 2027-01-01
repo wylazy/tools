@@ -27,9 +27,12 @@ for(const [id,name,desc] of TOOLS){
   }
 }
 function show(id,replace){
-  /* LaTeX 是同目录的独立文件，点击直接跳转过去 */
+  /* LaTeX 是独立单文件，点击直接跳转过去：
+     以 .html 打开（同目录部署/本地文件）跳同目录 latex.html；
+     以目录打开（GitHub Pages 的 /tools/）跳同级的 ../latex/ */
   if(id==="latex"){
-    if(replace) location.replace("latex.html"); else location.href="latex.html";
+    const url=location.pathname.endsWith("/") ? "../latex/" : "latex.html";
+    if(replace) location.replace(url); else location.href=url;
     return;
   }
   if(!TOOLS.some(t=>t[0]===id)) id="home";
