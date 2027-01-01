@@ -1,10 +1,10 @@
-# 常用工具聚合（静态单文件）
+# 常用工具聚合
 
 纯静态实现，无后端、无数据库、无账号、无外部请求。全部计算在浏览器本地完成，
 可离线打开，也可丢到任何静态托管。页面带 CSP（`connect-src 'none'` 禁止一切
 对外请求，脚本为哈希白名单），托管方注入的统计脚本（如 Cloudflare beacon）
-会被浏览器拦截；改了内联脚本后要同步更新 CSP 里的 sha256 哈希，
-`node test.mjs` 会校验并报出新哈希。
+会被浏览器拦截。CSP 里的脚本 sha256 哈希由构建脚本自动生成，
+不用手动维护。
 
 ## 工具
 
@@ -29,14 +29,44 @@
 
 另有工具搜索、深色模式、URL hash 直达某个工具（如 `#json`、`#ua`）。
 
-## 文件
+## 源码结构
 
-- `index.html`：单文件成品（约 57 KB），双击打开或部署到静态目录即可
-- `test.mjs`：核心逻辑向量测试，`node test.mjs` 运行
+源码模块化，构建产物仍是单文件：
+
+- `src/template.html`：页面骨架与各工具的 HTML，含 CSS/JS/CSP 哈希占位符
+- `src/app.css`：样式
+- `src/core/*.js`：纯逻辑 ES 模块，按工具拆分（bytes、codec、sha256、
+  random、password、uuid、json、timestamp、ssl、ua）
+- `src/ui/*.js`：界面绑定，按工具拆分（common、nav、password、ssl、json、
+  uuid、sha256、codec、timestamp、url、ua、init）
+- `build.mjs`：无第三方依赖的构建脚本，只用 Node 自带功能；把 core 模块
+  去掉 import/export 后拼进 ToolsCore、ui 拼进一个 IIFE，CSS/JS 内联进
+  模板并自动计算 CSP 脚本哈希，输出 `dist/tools.html`
+- `test.mjs`：直接 import `src/core` 模块做向量测试，并对构建产物做
+  结构/CSP 断言；新鲜克隆未构建也能跑
+
+## 构建与测试
+
+```bash
+node test.mjs    # 全部测试
+node build.mjs   # 生成 dist/tools.html（单文件成品）
+```
 
 ## 部署
 
-把 `index.html` 和 LaTeX 编辑器的 `latex.html` 放在同一目录，
+把构建出的 `dist/tools.html` 和 LaTeX 编辑器的 `latex.html` 放在同一目录，
 LaTeX 入口的相对链接即可用。密码/UUID 需要安全上下文：
 用 https、localhost 或本地文件打开，不要用 http 明文地址
 （页面会明确报错，不会悄悄降级为不安全随机数）。
+
+## 发布
+
+GitHub Actions 自动打包发布（`.github/workflows/release.yml`）：
+
+- 推送 `vX.Y.Z` 格式的 tag（如 `v1.0.0`）自动发布；
+  带后缀（如 `v1.0.0-beta.1`）发布为 prerelease
+- 也可以在 Actions 页面手动运行 Release workflow，输入版本号（如 `v1.0.0`）发布；
+  若该 tag 已存在且指向其他提交，workflow 会报错中止
+- 发布流程：`node test.mjs` → `node build.mjs` → 打包 → 创建或更新 Release
+- 压缩包 `tools-<tag>.zip` 与 `tools-<tag>.tar.gz` 内含构建出的
+  `tools.html` 和 `README.md`，另有 `SHA256SUMS.txt` 校验和文件

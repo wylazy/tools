@@ -1,13 +1,23 @@
-// 从 index.html 抽出纯函数核心做向量测试：node test.mjs
-import { readFileSync } from "node:fs";
+// 核心逻辑向量测试：直接 import src/core 模块；结构/CSP 断言对构建产物检查。
+// 运行：node test.mjs（新鲜克隆未构建也能跑，构建产物由 buildHtml() 现场生成）
 import assert from "node:assert";
 import { createHash } from "node:crypto";
+import * as bytesCore from "./src/core/bytes.js";
+import * as codecCore from "./src/core/codec.js";
+import * as sha256Core from "./src/core/sha256.js";
+import * as passwordCore from "./src/core/password.js";
+import * as uuidCore from "./src/core/uuid.js";
+import * as jsonCore from "./src/core/json.js";
+import * as timestampCore from "./src/core/timestamp.js";
+import * as sslCore from "./src/core/ssl.js";
+import * as uaCore from "./src/core/ua.js";
+import { buildHtml } from "./build.mjs";
 
-const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const C = { ...bytesCore, ...codecCore, ...sha256Core, ...passwordCore,
+            ...uuidCore, ...jsonCore, ...timestampCore, ...sslCore, ...uaCore };
+const html = buildHtml();
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
 assert.equal(scripts.length, 2, "应有核心 + UI 两段脚本");
-const core = new Function(scripts[0] + "; return ToolsCore;")();
-const C = core;
 const enc = s => C.textToBytes(s);
 
 // Base64 / HEX
@@ -191,6 +201,6 @@ assert.ok(!csp.includes("script-src 'unsafe-inline'"), "脚本不应 unsafe-inli
 for (const s of scripts) {
   const hash = "sha256-" + createHash("sha256").update(s).digest("base64");
   assert.ok(csp.includes("'" + hash + "'"),
-    "CSP 脚本哈希过期，请更新为 " + hash);
+    "CSP 脚本哈希与构建脚本内容不一致，应为 " + hash);
 }
 console.log("全部测试通过（Base64/Base58/HEX/SHA256/密码/UUID/JSON/时间戳/SSL命令/UserAgent/HTML结构/UI语法）");

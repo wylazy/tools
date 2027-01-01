@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<!-- CSP：禁止一切对外请求（connect-src 'none'），脚本只允许本页两段内联脚本（哈希白名单），
+     外部注入脚本（如 Cloudflare beacon）加载不了；样式允许内联，图标只允许 data: -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-@@CORE_HASH@@' 'sha256-@@UI_HASH@@'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>常用工具</title>
+<meta name="description" content="纯静态常用工具聚合：LaTeX、密码生成、SSL 自签名命令、JSON、UUID、SHA256、Base64、Base58、时间戳、URL 编解码、UserAgent 生成。全部在浏览器本地计算。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='20' fill='%232563eb'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif'%3E%E5%B7%A5%3C/text%3E%3C/svg%3E">
+<style>
+@@CSS@@
+</style>
+</head>
+<body>
+<header>
+  <h1>常用工具</h1>
+  <span class="sub">纯静态 · 全部在浏览器本地计算，不上传数据</span>
+  <div class="spacer"></div>
+  <input id="search" type="text" placeholder="搜索工具…" aria-label="搜索工具">
+  <button class="btn small" id="theme-btn" type="button">深色</button>
+</header>
+<div class="layout">
+<aside><nav id="nav" aria-label="工具列表"></nav></aside>
+<main>
+<!-- 首页 -->
+<section class="panel" data-panel="home">
+  <h2>工具聚合</h2>
+  <p class="desc">单文件静态页，可离线打开。LaTeX 编辑器是同目录下的独立单文件（约 2 MB），点击直接跳转，不重复打包。</p>
+  <div class="cards" id="cards"></div>
+</section>
+
+<!-- 密码生成 -->
+<section class="panel" data-panel="password">
+  <h2>密码生成</h2>
+  <p class="desc">用浏览器安全随机数（Web Crypto）生成，每种已选类型至少出现 1 次，可排除易混淆字符。</p>
+  <div class="field"><label for="pw-out">生成的密码</label>
+    <div class="row"><input class="grow mono big-out" type="text" id="pw-out" readonly>
+    <button class="btn" type="button" data-copy="pw-out">复制</button>
+    <button class="btn primary" type="button" id="pw-gen">重新生成</button></div>
+    <div class="status" id="pw-meta"></div>
+  </div>
+  <div class="field"><label>长度：<span id="pw-len-label">20</span> 位</label>
+    <div class="row"><input type="range" id="pw-len" min="4" max="64" value="20">
+    <input type="number" id="pw-len-num" min="4" max="128" value="20" style="width:90px;flex:none"></div>
+  </div>
+  <div class="field"><label>包含字符类型</label>
+    <div class="checks">
+      <label><input type="checkbox" id="pw-upper" checked> 英文大写</label>
+      <label><input type="checkbox" id="pw-lower" checked> 英文小写</label>
+      <label><input type="checkbox" id="pw-digit" checked> 阿拉伯数字</label>
+      <label><input type="checkbox" id="pw-symbol" checked> 特殊符号 <span class="mono">_.!@#$%&amp;*?</span></label>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="pw-exclude" checked> 排除易混淆字符（i, l, 1, I, L, o, 0, O）</label>
+    </div>
+  </div>
+  <div class="row"><button class="btn" type="button" id="pw-batch">一次生成 10 个</button>
+  <button class="btn" type="button" data-copy="pw-list">复制全部</button></div>
+  <div class="field" style="margin-top:12px"><textarea id="pw-list" readonly wrap="off" rows="3" placeholder="批量生成的结果会出现在这里"></textarea></div>
+</section>
+
+<!-- SSL -->
+<section class="panel" data-panel="ssl">
+  <h2>SSL 自签名证书（命令生成）</h2>
+  <p class="desc">私钥不该在网页里生成，这里只按你的域名拼好 OpenSSL 命令，复制到 Linux 本地执行。</p>
+  <div class="field"><label for="ssl-names">域名 / IP（多个用逗号或空格分隔，第一个用作 CN）</label>
+    <input type="text" id="ssl-names" value="example.com, www.example.com"></div>
+  <div class="row">
+    <div class="field grow"><label for="ssl-days">有效天数</label>
+      <input type="number" id="ssl-days" value="365" min="1" max="36500"></div>
+    <div class="field grow"><label for="ssl-key">密钥类型</label>
+      <select id="ssl-key">
+        <option value="rsa2048" selected>RSA 2048</option>
+        <option value="rsa4096">RSA 4096</option>
+        <option value="ec256">EC P-256（更小更快）</option>
+      </select></div>
+    <div class="field grow"><label for="ssl-port">远程端口（仅第 3 组远程获取指纹时用）</label>
+      <input type="number" id="ssl-port" value="443" min="1" max="65535"></div>
+  </div>
+  <p class="note">「远程端口」只影响第 3 组远程获取证书指纹的命令（连服务器的哪个端口，HTTPS 一般是 443，服务在 8443 等非标准端口时改这里）；第 1 组本地生成证书、第 2 组本地查看指纹都用不到它，改它不会影响那两组命令。</p>
+  <div class="status err" id="ssl-err"></div>
+  <p class="cmd-title">1. Linux 本地生成自签名证书（key.pem 私钥 + cert.pem 证书，含 SAN）</p>
+  <div class="cmd"><button class="btn small copy" type="button" data-copy="ssl-gen">复制</button><pre id="ssl-gen"></pre></div>
+  <p class="cmd-title">2. 本地查看证书指纹（SHA256）与基本信息</p>
+  <div class="cmd"><button class="btn small copy" type="button" data-copy="ssl-local">复制</button><pre id="ssl-local"></pre></div>
+  <p class="cmd-title">3. 远程获取服务器证书指纹（SHA256，不用登录服务器）</p>
+  <div class="cmd"><button class="btn small copy" type="button" data-copy="ssl-remote">复制</button><pre id="ssl-remote"></pre></div>
+  <p class="note">说明：<span class="mono">-addext</span> 需要 OpenSSL 1.1.1 及以上（<span class="mono">openssl version</span> 查看），老版本要改用配置文件写 SAN。指纹想看 SHA1 就把 <span class="mono">-sha256</span> 换成 <span class="mono">-sha1</span>。远程命令里 <span class="mono">-servername</span> 是 SNI，服务器按域名分站点时必须带；连 IP 时可去掉。</p>
+</section>
+
+<!-- JSON -->
+<section class="panel" data-panel="json">
+  <h2>JSON 验证 / 格式化</h2>
+  <p class="desc">验证是否合法并指出出错行列；格式化、压缩，可选按 key 排序。</p>
+  <div class="field"><label for="json-in">输入（左侧为行号，验证出错时高亮出错行）</label>
+    <div class="editor"><div class="gutter" id="json-gutter" aria-hidden="true"></div>
+    <textarea id="json-in" placeholder='{"name":"示例","list":[1,2,3]}' spellcheck="false" wrap="off"></textarea></div></div>
+  <div class="row">
+    <select id="json-indent" style="width:auto;flex:none" aria-label="缩进">
+      <option value="2" selected>缩进 2 空格</option><option value="4">缩进 4 空格</option><option value="tab">Tab</option>
+    </select>
+    <label><input type="checkbox" id="json-sort"> 按 key 排序</label>
+    <button class="btn primary" type="button" id="json-format">格式化</button>
+    <button class="btn" type="button" id="json-minify">压缩</button>
+    <button class="btn" type="button" id="json-validate">只验证</button>
+    <button class="btn" type="button" id="json-sample">填入示例</button>
+    <button class="btn" type="button" id="json-clear">清空</button>
+  </div>
+  <div class="status" id="json-status"></div>
+  <div class="field"><label for="json-out">输出</label>
+    <textarea id="json-out" readonly spellcheck="false"></textarea></div>
+  <button class="btn" type="button" data-copy="json-out">复制输出</button>
+</section>
+
+<!-- UUID -->
+<section class="panel" data-panel="uuid">
+  <h2>UUID 生成</h2>
+  <p class="desc">v4 随机；v7 前段是毫秒时间戳，按生成时间大致有序，适合做数据库主键。</p>
+  <div class="row">
+    <select id="uuid-ver" style="width:auto;flex:none" aria-label="版本">
+      <option value="4" selected>UUID v4</option><option value="7">UUID v7</option>
+    </select>
+    <label>数量 <input type="number" id="uuid-count" value="5" min="1" max="500" style="width:90px;display:inline-block"></label>
+    <label><input type="checkbox" id="uuid-upper"> 大写</label>
+    <label><input type="checkbox" id="uuid-nohyphen"> 去掉连字符</label>
+    <button class="btn primary" type="button" id="uuid-gen">生成</button>
+    <button class="btn" type="button" data-copy="uuid-out">复制全部</button>
+  </div>
+  <div class="field" style="margin-top:14px"><textarea id="uuid-out" readonly wrap="off" rows="5" spellcheck="false"></textarea></div>
+</section>
+
+<!-- SHA256 -->
+<section class="panel" data-panel="sha256">
+  <h2>SHA256 计算</h2>
+  <p class="desc">文本和文件都在本地算，文件不上传。大文件会整段读进内存，几百 MB 以内没问题。</p>
+  <div class="field"><label for="sha-text">文本（UTF-8）</label>
+    <textarea id="sha-text" placeholder="输入要计算的文本" style="min-height:70px"></textarea></div>
+  <div class="row"><button class="btn primary" type="button" id="sha-text-btn">计算文本 SHA256</button>
+  <button class="btn" type="button" data-copy="sha-text-out">复制结果</button></div>
+  <div class="field" style="margin-top:12px"><input type="text" id="sha-text-out" class="mono" readonly placeholder="文本的 SHA256 会出现在这里"></div>
+  <div class="field"><label>文件</label>
+    <div class="drop" id="sha-drop"><div>把文件拖到这里，或点击选择文件</div><div class="sub">在本页任意位置松手也可以，文件只在本地计算</div><input type="file" id="sha-file" hidden></div></div>
+  <div class="status" id="sha-file-status"></div>
+  <div class="field"><input type="text" id="sha-file-out" class="mono" readonly placeholder="文件的 SHA256 会出现在这里"></div>
+  <button class="btn" type="button" data-copy="sha-file-out">复制文件哈希</button>
+  <p class="cmd-title">在系统里查看文件 SHA256 的命令（按系统分开复制）</p>
+  <p class="cmd-title">Linux</p>
+  <div class="cmd"><button class="btn small copy" type="button" data-copy="sha-cmd-linux">复制</button><pre id="sha-cmd-linux">sha256sum 文件名</pre></div>
+  <p class="cmd-title">macOS</p>
+  <div class="cmd"><button class="btn small copy" type="button" data-copy="sha-cmd-macos">复制</button><pre id="sha-cmd-macos">shasum -a 256 文件名</pre></div>
+  <p class="cmd-title">Windows PowerShell</p>
+  <div class="cmd"><button class="btn small copy" type="button" data-copy="sha-cmd-ps">复制</button><pre id="sha-cmd-ps">Get-FileHash -Algorithm SHA256 .\文件名</pre></div>
+  <p class="cmd-title">Windows CMD</p>
+  <div class="cmd"><button class="btn small copy" type="button" data-copy="sha-cmd-cmd">复制</button><pre id="sha-cmd-cmd">certutil -hashfile 文件名 SHA256</pre></div>
+  <p class="note">除 CMD 外文件名都在命令末尾，复制后改最后一段即可；<span class="mono">certutil</span> 语法固定为 <span class="mono">-hashfile 文件名 算法</span>，文件名没法挪到算法后面。比对时大小写不敏感；Windows 输出大写、Linux 输出小写，是同一个哈希。</p>
+</section>
+
+<!-- Base64 -->
+<section class="panel" data-panel="base64">
+  <h2>Base64 Encode / Decode</h2>
+  <p class="desc">支持中文等 UTF-8 文本，也支持 HEX 字节串。</p>
+  <div class="field"><label for="b64-in">输入</label>
+    <textarea id="b64-in" spellcheck="false" placeholder="文本、HEX 或 Base64"></textarea></div>
+  <div class="row">
+    <select id="b64-type" style="width:auto;flex:none" aria-label="文本或HEX">
+      <option value="text" selected>文本（UTF-8）</option><option value="hex">HEX</option>
+    </select>
+    <label><input type="checkbox" id="b64-urlsafe"> URL-safe（-_ 代替 +/，去填充）</label>
+    <button class="btn primary" type="button" id="b64-enc">Encode 编码</button>
+    <button class="btn" type="button" id="b64-dec">Decode 解码</button>
+    <button class="btn" type="button" id="b64-swap">输出↔输入</button>
+    <button class="btn" type="button" data-copy="b64-out">复制输出</button>
+  </div>
+  <p class="note">上面的「文本 / HEX」：编码时指输入类型，解码时指输出类型。</p>
+  <div class="status" id="b64-status"></div>
+  <div class="field"><label for="b64-out">输出</label><textarea id="b64-out" readonly spellcheck="false"></textarea></div>
+</section>
+
+<!-- Base58 -->
+<section class="panel" data-panel="base58">
+  <h2>Base58 Encode / Decode</h2>
+  <p class="desc">Bitcoin 字母表（去掉 0、O、I、l），支持文本和 HEX。</p>
+  <div class="field"><label for="b58-in">输入</label>
+    <textarea id="b58-in" spellcheck="false" placeholder="文本、HEX 或 Base58"></textarea></div>
+  <div class="row">
+    <select id="b58-type" style="width:auto;flex:none" aria-label="文本或HEX">
+      <option value="text" selected>文本（UTF-8）</option><option value="hex">HEX</option>
+    </select>
+    <button class="btn primary" type="button" id="b58-enc">Encode 编码</button>
+    <button class="btn" type="button" id="b58-dec">Decode 解码</button>
+    <button class="btn" type="button" id="b58-swap">输出↔输入</button>
+    <button class="btn" type="button" data-copy="b58-out">复制输出</button>
+  </div>
+  <p class="note">上面的「文本 / HEX」：编码时指输入类型，解码时指输出类型。</p>
+  <div class="status" id="b58-status"></div>
+  <div class="field"><label for="b58-out">输出</label><textarea id="b58-out" readonly spellcheck="false"></textarea></div>
+</section>
+
+<!-- 时间戳 -->
+<section class="panel" data-panel="timestamp">
+  <h2>时间戳转换</h2>
+  <p class="desc">秒 / 毫秒自动识别（也认微秒、纳秒位数），同时给出本地、UTC 和北京时间。</p>
+  <dl class="kv">
+    <dt>当前秒级</dt><dd class="mono" id="ts-now-s">-</dd>
+    <dt>当前毫秒级</dt><dd class="mono" id="ts-now-ms">-</dd>
+    <dt>当前时间</dt><dd id="ts-now-str">-</dd>
+  </dl>
+  <div class="row"><button class="btn" type="button" data-copy="ts-now-s">复制秒级</button>
+  <button class="btn" type="button" data-copy="ts-now-ms">复制毫秒级</button></div>
+  <div class="field" style="margin-top:18px"><label for="ts-in">时间戳 → 日期</label>
+    <div class="row"><input class="grow mono" type="text" id="ts-in" placeholder="例如 1767225600 或 1767225600000">
+    <button class="btn primary" type="button" id="ts-to-date">转换</button></div></div>
+  <div class="status" id="ts-date-out"></div>
+  <div class="field"><label for="ts-date-in">日期 → 时间戳（本地时区，格式 2006-01-02 13:14:15）</label>
+    <div class="row"><input class="grow mono" type="text" id="ts-date-in" placeholder="2006-01-02 13:14:15" inputmode="numeric" autocomplete="off" spellcheck="false">
+    <button class="btn" type="button" id="ts-date-now">填当前时间</button>
+    <button class="btn primary" type="button" id="ts-to-ts">转换</button></div></div>
+  <div class="status" id="ts-ts-out"></div>
+</section>
+
+<!-- URL -->
+<section class="panel" data-panel="url">
+  <h2>URL Encode / Decode</h2>
+  <p class="desc">组件模式编码所有特殊字符（拼参数值用）；整 URL 模式保留 : / ? &amp; = 等结构字符。</p>
+  <div class="field"><label for="url-in">输入</label>
+    <textarea id="url-in" spellcheck="false" placeholder="https://example.com/?q=中文&amp;page=1" style="min-height:80px"></textarea></div>
+  <div class="row">
+    <select id="url-mode" style="width:auto;flex:none" aria-label="模式">
+      <option value="component" selected>组件 encodeURIComponent</option>
+      <option value="uri">整 URL encodeURI</option>
+    </select>
+    <button class="btn primary" type="button" id="url-enc">Encode 编码</button>
+    <button class="btn" type="button" id="url-dec">Decode 解码</button>
+    <button class="btn" type="button" id="url-parse">解析参数</button>
+    <button class="btn" type="button" id="url-swap">输出↔输入</button>
+    <button class="btn" type="button" data-copy="url-out">复制输出</button>
+  </div>
+  <div class="status" id="url-status"></div>
+  <div class="field"><label for="url-out">输出</label><textarea id="url-out" readonly spellcheck="false"></textarea></div>
+</section>
+<!-- UserAgent -->
+<section class="panel" data-panel="ua">
+  <h2>UserAgent 生成器</h2>
+  <p class="desc">按平台和浏览器生成常见的 User-Agent 字符串，版本号在合理范围内随机。也能看、复制和解析你当前浏览器的 UA。</p>
+  <div class="field"><label for="ua-current">你当前的 User-Agent</label>
+    <div class="row"><input class="grow mono" type="text" id="ua-current" readonly>
+    <button class="btn" type="button" data-copy="ua-current">复制</button>
+    <button class="btn" type="button" id="ua-parse-current">解析它</button></div></div>
+  <div class="row">
+    <select id="ua-cat" style="flex:1;min-width:200px" aria-label="类型">
+      <option value="random" selected>随机（全部类型）</option>
+      <option value="chrome-win">Chrome · Windows</option>
+      <option value="edge-win">Edge · Windows</option>
+      <option value="firefox-win">Firefox · Windows</option>
+      <option value="chrome-mac">Chrome · macOS</option>
+      <option value="safari-mac">Safari · macOS</option>
+      <option value="chrome-linux">Chrome · Linux</option>
+      <option value="firefox-linux">Firefox · Linux</option>
+      <option value="chrome-android">Chrome · Android</option>
+      <option value="safari-iphone">Safari · iPhone</option>
+      <option value="safari-ipad">Safari · iPad</option>
+      <option value="wechat-android">微信 · Android</option>
+      <option value="wechat-ios">微信 · iPhone</option>
+      <option value="tool">命令行工具（curl / Python / Go 等）</option>
+    </select>
+    <label>数量 <input type="number" id="ua-count" value="5" min="1" max="200" style="width:90px;display:inline-block"></label>
+    <button class="btn primary" type="button" id="ua-gen">生成</button>
+    <button class="btn" type="button" data-copy="ua-out">复制全部</button>
+  </div>
+  <div class="field" style="margin-top:14px"><label for="ua-out">生成结果（每行一个）</label>
+    <textarea id="ua-out" readonly wrap="off" rows="5" spellcheck="false"></textarea></div>
+  <div class="field"><label for="ua-parse-in">解析任意 UA</label>
+    <div class="row"><input class="grow mono" type="text" id="ua-parse-in" placeholder="粘贴一条 User-Agent">
+    <button class="btn" type="button" id="ua-parse-btn">解析</button></div></div>
+  <div class="status" id="ua-parse-out"></div>
+</section>
+</main>
+</div>
+<footer>纯静态单文件，无后端、无统计、无外部请求；密码、文件哈希等全部在本机浏览器内完成。把本文件和 latex.html 放同一目录即可一起部署。</footer>
+<div id="toast" role="status"></div>
+<script>@@CORE_JS@@</script>
+<script>@@UI_JS@@</script>
+</body>
+</html>
